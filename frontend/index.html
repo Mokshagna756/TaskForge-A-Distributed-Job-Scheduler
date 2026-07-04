@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>TaskForge Dashboard</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h1>TaskForge</h1>
+        <p>Job Scheduler</p>
+
+        <nav>
+            <a class="active">Dashboard</a>
+            <a>Jobs</a>
+            <a>Queues</a>
+            <a>Workers</a>
+            <a>Dead Letter Queue</a>
+        </nav>
+    </div>
+
+
+    <main class="main-content">
+
+        <header>
+            <div>
+                <h2>System Dashboard</h2>
+                <p>Distributed job scheduling platform</p>
+            </div>
+
+            <div class="system-status">
+                <span class="status-dot"></span>
+                System Online
+            </div>
+        </header>
+
+
+        <section class="stats">
+            <section class="panel create-job-panel">
+
+    <div class="panel-header">
+        <div>
+            <h3>Create New Job</h3>
+            <p>Submit a background job to TaskForge</p>
+        </div>
+    </div>
+
+    <form id="job-form" class="job-form">
+
+        <div class="form-group">
+            <label>Job Name</label>
+
+            <input
+                type="text"
+                id="job-name"
+                placeholder="Generate Monthly Report"
+                required
+            >
+        </div>
+
+        <div class="form-group">
+            <label>Job Type</label>
+
+            <select id="job-type">
+
+                <option value="PROCESS_DATA">
+                    Process Data
+                </option>
+
+                <option value="GENERATE_REPORT">
+                    Generate Report
+                </option>
+
+                <option value="SEND_EMAIL">
+                    Send Email
+                </option>
+
+                <option value="BACKUP_DATABASE">
+                    Backup Database
+                </option>
+
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Priority</label>
+
+            <input
+                type="number"
+                id="job-priority"
+                value="5"
+                min="1"
+                max="10"
+            >
+        </div>
+
+        <div class="form-group">
+            <label>Retry Strategy</label>
+
+            <select id="retry-strategy">
+
+                <option value="EXPONENTIAL">
+                    Exponential
+                </option>
+
+                <option value="LINEAR">
+                    Linear
+                </option>
+
+                <option value="FIXED">
+                    Fixed
+                </option>
+
+            </select>
+        </div>
+
+        <div class="form-group checkbox-group">
+
+            <label>
+                <input
+                    type="checkbox"
+                    id="simulate-failure"
+                >
+
+                Simulate Failure
+            </label>
+
+        </div>
+
+        <button
+            type="submit"
+            class="create-job-button"
+        >
+            Create Job
+        </button>
+
+    </form>
+
+    <div id="job-message"></div>
+
+</section>
+
+            <div class="stat-card">
+                <p>Queued Jobs</p>
+                <h2 id="queued-count">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Running Jobs</p>
+                <h2 id="running-count">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Completed Jobs</p>
+                <h2 id="completed-count">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>DLQ Jobs</p>
+                <h2 id="dlq-count">0</h2>
+            </div>
+
+        </section>
+
+
+        <section class="panel">
+
+            <div class="panel-header">
+                <h3>Recent Jobs</h3>
+
+                <button onclick="loadDashboard()">
+                    Refresh
+                </button>
+            </div>
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Job Name</th>
+                        <th>Type</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Worker</th>
+                    </tr>
+                </thead>
+
+                <tbody id="jobs-table">
+                </tbody>
+
+            </table>
+
+        </section>
+
+
+        <section class="dashboard-grid">
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <h3>Workers</h3>
+                </div>
+
+                <div id="workers-list">
+                </div>
+
+            </div>
+
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <h3>Queue Health</h3>
+                </div>
+
+                <div id="queues-list">
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <section class="panel">
+
+            <div class="panel-header">
+                <h3>Dead Letter Queue</h3>
+            </div>
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Entry ID</th>
+                        <th>Job ID</th>
+                        <th>Failure Reason</th>
+                        <th>Failed At</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="dlq-table">
+                </tbody>
+
+            </table>
+
+        </section>
+
+    </main>
+
+
+    <script>
+const API = "";
+
+async function loadDashboard() {
+    try {
+        const jobsResponse = await fetch(API + "/jobs");
+        const jobs = await jobsResponse.json();
+
+        let queued = 0;
+        let running = 0;
+        let completed = 0;
+        let dlq = 0;
+
+        jobs.forEach(job => {
+            if (job.status === "QUEUED") queued++;
+            if (
+                job.status === "RUNNING" ||
+                job.status === "CLAIMED"
+            ) {
+                running++;
+            }
+            if (job.status === "COMPLETED") completed++;
+            if (job.status === "DLQ") dlq++;
+        });
+
+        document.getElementById("queued-count").innerText = queued;
+        document.getElementById("running-count").innerText = running;
+        document.getElementById("completed-count").innerText = completed;
+        document.getElementById("dlq-count").innerText = dlq;
+
+        const jobsTable = document.getElementById("jobs-table");
+
+        jobsTable.innerHTML = "";
+
+        jobs.forEach(job => {
+            jobsTable.innerHTML += `
+                <tr>
+                    <td>#${job.id}</td>
+                    <td>${job.name}</td>
+                    <td>${job.job_type}</td>
+                    <td>${job.priority}</td>
+                    <td>
+                        <span class="status status-${job.status}">
+                            ${job.status}
+                        </span>
+                    </td>
+                    <td>${job.worker_id || "Not Assigned"}</td>
+                </tr>
+            `;
+        });
+
+        const workersResponse = await fetch(API + "/workers");
+        const workers = await workersResponse.json();
+
+        const workersList =
+            document.getElementById("workers-list");
+
+        workersList.innerHTML = "";
+
+        workers.forEach(worker => {
+            workersList.innerHTML += `
+                <div class="worker-item">
+                    <div class="worker-name">
+                        ${worker.name}
+                    </div>
+
+                    <div class="worker-status">
+                        ${worker.status}
+                    </div>
+                </div>
+            `;
+        });
+
+        const queuesResponse = await fetch(API + "/queues");
+        const queues = await queuesResponse.json();
+
+        const queuesList =
+            document.getElementById("queues-list");
+
+        queuesList.innerHTML = "";
+
+        queues.forEach(queue => {
+            queuesList.innerHTML += `
+                <div class="queue-item">
+                    <div class="queue-name">
+                        ${queue.name}
+                    </div>
+
+                    <div class="queue-status">
+                        ${queue.is_paused ? "PAUSED" : "ACTIVE"}
+                        • Priority ${queue.priority}
+                        • Concurrency ${queue.concurrency_limit}
+                    </div>
+                </div>
+            `;
+        });
+
+        const dlqResponse = await fetch(API + "/dlq");
+        const entries = await dlqResponse.json();
+
+        const dlqTable =
+            document.getElementById("dlq-table");
+
+        dlqTable.innerHTML = "";
+
+entries.forEach(entry => {
+    dlqTable.innerHTML += `
+        <tr>
+            <td>#${entry.id}</td>
+            <td>#${entry.job_id}</td>
+            <td>${entry.failure_reason}</td>
+            <td>${entry.failed_at}</td>
+            <td>
+                <button
+                    class="retry-button"
+                    onclick="retryDLQJob(${entry.job_id})"
+                >
+                    Retry Job
+                </button>
+            </td>
+        </tr>
+    `;
+});
+
+    } catch (error) {
+        alert("Dashboard API Error: " + error);
+    }
+}
+async function retryDLQJob(jobId) {
+    const confirmed = confirm(
+        `Retry Job #${jobId} from Dead Letter Queue?`
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            API + `/dlq/${jobId}/retry`,
+            {
+                method: "POST"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Retry failed");
+        }
+
+        alert(`Job #${jobId} moved back to the queue`);
+
+        await loadDashboard();
+
+    } catch (error) {
+        alert("Unable to retry job: " + error.message);
+    }
+}
+loadDashboard();
+document
+    .getElementById("job-form")
+    .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const message =
+            document.getElementById("job-message");
+
+        const jobData = {
+            name:
+                document.getElementById("job-name").value,
+
+            job_type:
+                document.getElementById("job-type").value,
+
+            priority:
+                parseInt(
+                    document.getElementById(
+                        "job-priority"
+                    ).value
+                ),
+
+            payload:
+                "Created from TaskForge Dashboard",
+
+            queue_id: 1,
+
+            max_retries: 3,
+
+            retry_strategy:
+                document.getElementById(
+                    "retry-strategy"
+                ).value,
+
+            simulate_failure:
+                document.getElementById(
+                    "simulate-failure"
+                ).checked,
+
+            scheduled_at: null
+        };
+
+        try {
+
+            const response = await fetch(
+                API + "/jobs",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify(jobData)
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    "Unable to create job"
+                );
+            }
+
+            const job = await response.json();
+
+            message.className = "success-message";
+
+            message.innerText =
+                `Job #${job.id} created successfully`;
+
+            document
+                .getElementById("job-form")
+                .reset();
+
+            await loadDashboard();
+
+        } catch (error) {
+
+            message.className = "error-message";
+
+            message.innerText =
+                "Job creation failed: " + error.message;
+        }
+
+    });
+
+setInterval(loadDashboard, 5000);
+</script>
+
+</body>
+</html>
